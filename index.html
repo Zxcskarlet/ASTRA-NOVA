@@ -1,0 +1,344 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080914">
+<title>ASTRA NOVA — Snake</title>
+<style>
+:root{
+ --bg:#080914;--panel:rgba(255,255,255,.065);
+ --line:rgba(255,255,255,.12);--blue:#61a8ff;
+ --purple:#a879ff;--text:#f4f5ff;--muted:#9295ad;
+}
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;color:var(--text);
+ background:radial-gradient(ellipse at 50% -15%,#29245c 0%,#101326 38%,#080914 75%);
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ padding:22px 16px 35px;
+}
+.app{max-width:480px;margin:auto}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:25px}
+.brand{font-size:19px;font-weight:900;letter-spacing:2px}
+.brand span{color:var(--blue)}
+.tag{font-size:10px;color:#b8caff;letter-spacing:2px;margin-top:4px}
+.pill{border:1px solid var(--line);background:var(--panel);padding:9px 13px;border-radius:30px;font-size:11px;color:#cbd9ff}
+h1{font-size:30px;margin:0 0 7px;letter-spacing:-1px}
+.subtitle{font-size:13px;color:var(--muted);margin-bottom:20px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:14px}
+.stat,.panel{
+ background:var(--panel);border:1px solid var(--line);
+ border-radius:18px;backdrop-filter:blur(20px);
+ -webkit-backdrop-filter:blur(20px);
+}
+.stat{padding:13px 10px}
+.stat small{display:block;color:var(--muted);font-size:10px;margin-bottom:7px}
+.stat strong{font-size:21px;font-variant-numeric:tabular-nums}
+.game-wrap{position:relative;padding:10px;border-radius:24px;
+ background:linear-gradient(145deg,rgba(100,155,255,.19),rgba(166,111,255,.08));
+ border:1px solid rgba(135,165,255,.25);
+ box-shadow:0 18px 60px #0008,0 0 35px #597cff18}
+canvas{display:block;width:100%;aspect-ratio:1;border-radius:17px;background:#0b1020;touch-action:none}
+.overlay{position:absolute;inset:10px;display:flex;align-items:center;justify-content:center;
+ border-radius:17px;background:rgba(5,8,20,.67);backdrop-filter:blur(9px)}
+.overlay.hidden{display:none}
+.overlay-card{text-align:center;padding:22px}
+.overlay-card h2{font-size:24px;margin:0 0 8px}
+.overlay-card p{color:#b4b8d0;font-size:13px;line-height:1.5;margin:0 0 18px}
+button,select{font:inherit;color:var(--text)}
+.btn{border:1px solid #ffffff20;background:linear-gradient(135deg,#477fff,#8259e9);
+ border-radius:14px;padding:13px 19px;font-weight:750;cursor:pointer}
+.btn.secondary{background:rgba(255,255,255,.08)}
+.actions{display:flex;gap:9px;margin-top:13px}
+.actions button{flex:1}
+.section{margin-top:19px}
+.section-title{font-size:13px;font-weight:750;margin-bottom:10px}
+.settings{padding:15px}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0}
+.setting-row label{font-size:13px;color:#d9dcf1}
+select{background:#171b31;border:1px solid var(--line);border-radius:10px;padding:9px;font-size:12px;max-width:155px}
+.control-area{display:flex;gap:12px;margin-top:14px}
+.control-area button{flex:1}
+.dpad{width:190px;margin:16px auto 0;display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.dpad button{height:48px;border-radius:14px;background:rgba(255,255,255,.08);
+ border:1px solid var(--line);font-size:19px}
+.dpad button:active,.btn:active{transform:scale(.94);filter:brightness(1.3)}
+.dpad .empty{visibility:hidden}
+.hint{text-align:center;font-size:11px;color:var(--muted);margin-top:13px;line-height:1.5}
+.footer{text-align:center;color:#666c8a;font-size:10px;margin-top:25px;letter-spacing:1px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+ <div><div class="brand">✦ ASTRA <span>NOVA</span></div><div class="tag">COSMIC GAMING UNIVERSE</div></div>
+ <div class="pill">MINI GAMES · 01</div>
+</header>
+
+<h1>Змейка</h1>
+<div class="subtitle">Собирай энергию. Устанавливай рекорды. Становись быстрее.</div>
+
+<div class="stats">
+ <div class="stat"><small>ОЧКИ</small><strong id="score">0</strong></div>
+ <div class="stat"><small>РЕКОРД</small><strong id="best">0</strong></div>
+ <div class="stat"><small>СКОРОСТЬ</small><strong id="speed">220</strong><small>мс / шаг</small></div>
+</div>
+
+<div class="game-wrap">
+ <canvas id="game" width="360" height="360"></canvas>
+ <div class="overlay" id="overlay">
+  <div class="overlay-card">
+   <h2 id="overlayTitle">Готов к игре?</h2>
+   <p id="overlayText">Собирай светящиеся сферы и не сталкивайся с собой или стенами.</p>
+   <button class="btn" id="startBtn">Начать игру</button>
+  </div>
+ </div>
+</div>
+
+<div class="actions">
+ <button class="btn secondary" id="pauseBtn">Ⅱ Пауза</button>
+ <button class="btn secondary" id="restartBtn">↻ Заново</button>
+</div>
+
+<div class="section panel settings">
+ <div class="section-title">Управление и настройки</div>
+ <div class="setting-row">
+  <label for="control">Способ управления</label>
+  <select id="control">
+   <option value="swipe">Свайпы</option>
+   <option value="buttons">Сенсорные кнопки</option>
+  </select>
+ </div>
+ <div class="setting-row">
+  <label for="difficulty">Скорость</label>
+  <select id="difficulty">
+   <option value="slow">Медленная</option>
+   <option value="normal" selected>Обычная</option>
+   <option value="fast">Быстрая</option>
+  </select>
+ </div>
+</div>
+
+<div id="dpad" class="dpad" style="display:none">
+ <button class="empty"> </button><button data-dir="up">↑</button><button class="empty"> </button>
+ <button data-dir="left">←</button><button data-dir="down">↓</button><button data-dir="right">→</button>
+</div>
+<div class="hint" id="hint">Проводи пальцем по игровому полю, чтобы менять направление.</div>
+<div class="footer">ASTRA NOVA · COSMIC GLASS · MINI GAMES</div>
+</div>
+
+<script>
+(() => {
+const canvas=document.getElementById('game');
+const ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+const SIZE=18,CELL=20;
+const directions={
+ up:{x:0,y:-1},down:{x:0,y:1},
+ left:{x:-1,y:0},right:{x:1,y:0}
+};
+let snake,food,direction,nextDirection,score,best;
+let running=false,paused=false,gameOver=false;
+let timer=null,lastTime=0;
+let startX=0,startY=0;
+let baseSpeed=220,minSpeed=145;
+
+try{best=Number(localStorage.getItem('astra_snake_best'))||0}catch(e){best=0}
+$('best').textContent=best;
+
+function settings(){
+ const mode=$('difficulty').value;
+ baseSpeed=mode==='slow'?260:mode==='fast'?190:220;
+ minSpeed=mode==='slow'?185:mode==='fast'?135:165;
+ $('speed').textContent=baseSpeed;
+}
+function reset(){
+ clearTimeout(timer);
+ snake=[{x:8,y:9},{x:7,y:9},{x:6,y:9}];
+ direction='right';nextDirection='right';
+ score=0;running=false;paused=false;gameOver=false;
+ spawnFood();updateStats();draw();
+ $('overlay').classList.remove('hidden');
+ $('overlayTitle').textContent='Готов к игре?';
+ $('overlayText').textContent='Собирай светящиеся сферы и не сталкивайся с собой или стенами.';
+ $('startBtn').textContent='Начать игру';
+ $('pauseBtn').textContent='Ⅱ Пауза';
+}
+function spawnFood(){
+ let p;
+ do{
+  p={x:Math.floor(Math.random()*SIZE),y:Math.floor(Math.random()*SIZE)};
+ }while(snake.some(s=>s.x===p.x&&s.y===p.y));
+ food=p;
+}
+function currentSpeed(){
+ return Math.max(minSpeed,baseSpeed-score*1.1);
+}
+function updateStats(){
+ $('score').textContent=score;
+ $('best').textContent=best;
+ $('speed').textContent=Math.round(currentSpeed());
+}
+function start(){
+ if(gameOver)reset();
+ if(running)return;
+ running=true;paused=false;
+ $('overlay').classList.add('hidden');
+ $('pauseBtn').textContent='Ⅱ Пауза';
+ schedule();
+}
+function schedule(){
+ clearTimeout(timer);
+ if(running&&!paused)timer=setTimeout(tick,currentSpeed());
+}
+function setDirection(dir){
+ if(!directions[dir]||!running||paused)return;
+ const a=directions[dir],b=directions[direction];
+ if(a.x===-b.x&&a.y===-b.y)return;
+ nextDirection=dir;
+}
+function tick(){
+ if(!running||paused)return;
+ direction=nextDirection;
+ const v=directions[direction];
+ const head={x:snake[0].x+v.x,y:snake[0].y+v.y};
+ if(head.x<0||head.y<0||head.x>=SIZE||head.y>=SIZE){
+  endGame();return;
+ }
+ const eating=head.x===food.x&&head.y===food.y;
+ const body=eating?snake:snake.slice(0,-1);
+ if(body.some(s=>s.x===head.x&&s.y===head.y)){
+  endGame();return;
+ }
+ snake.unshift(head);
+ if(eating){
+  score+=10;
+  spawnFood();
+ }else snake.pop();
+ if(score>best){
+  best=score;
+  try{localStorage.setItem('astra_snake_best',String(best))}catch(e){}
+ }
+ updateStats();draw();schedule();
+}
+function endGame(){
+ running=false;gameOver=true;clearTimeout(timer);
+ updateStats();draw();
+ $('overlay').classList.remove('hidden');
+ $('overlayTitle').textContent='Игра окончена';
+ $('overlayText').textContent='Твой результат: '+score+' очков. Рекорд: '+best+'. Попробуем ещё раз?';
+ $('startBtn').textContent='Играть снова';
+}
+function pause(){
+ if(gameOver)return;
+ if(!running){start();return}
+ paused=!paused;
+ if(paused){
+  clearTimeout(timer);
+  $('pauseBtn').textContent='▶ Продолжить';
+  $('overlay').classList.remove('hidden');
+  $('overlayTitle').textContent='Пауза';
+  $('overlayText').textContent='Передохни. Твой прогресс сохранён до конца этой игры.';
+  $('startBtn').textContent='Продолжить';
+ }else{
+  $('overlay').classList.add('hidden');
+  $('pauseBtn').textContent='Ⅱ Пауза';
+  schedule();
+ }
+}
+function draw(){
+ ctx.clearRect(0,0,360,360);
+ const bg=ctx.createLinearGradient(0,0,360,360);
+ bg.addColorStop(0,'#101a35');bg.addColorStop(1,'#090d1c');
+ ctx.fillStyle=bg;ctx.fillRect(0,0,360,360);
+ ctx.strokeStyle='rgba(140,170,255,.055)';ctx.lineWidth=1;
+ for(let i=0;i<=SIZE;i++){
+  ctx.beginPath();ctx.moveTo(i*CELL,0);ctx.lineTo(i*CELL,360);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(0,i*CELL);ctx.lineTo(360,i*CELL);ctx.stroke();
+ }
+ // Энергетическая сфера
+ const fx=food.x*CELL+10,fy=food.y*CELL+10;
+ ctx.shadowColor='#a879ff';ctx.shadowBlur=19;
+ const glow=ctx.createRadialGradient(fx,fy,1,fx,fy,10);
+ glow.addColorStop(0,'#ffffff');glow.addColorStop(.35,'#c6a5ff');glow.addColorStop(1,'#8255ff');
+ ctx.fillStyle=glow;ctx.beginPath();ctx.arc(fx,fy,7,0,Math.PI*2);ctx.fill();
+ ctx.shadowBlur=0;
+ snake.forEach((s,i)=>{
+  const x=s.x*CELL+2,y=s.y*CELL+2;
+  const g=ctx.createLinearGradient(x,y,x+16,y+16);
+  if(i===0){g.addColorStop(0,'#c8f5ff');g.addColorStop(1,'#58a7ff')}
+  else{g.addColorStop(0,'#62baff');g.addColorStop(1,'#5364d9')}
+  ctx.fillStyle=g;
+  ctx.shadowColor='#559dff';ctx.shadowBlur=i===0?13:5;
+  roundRect(ctx,x,y,16,16,5);ctx.fill();
+ });
+ ctx.shadowBlur=0;
+ // Глаза
+ const h=snake[0];
+ if(h){
+  ctx.fillStyle='#071126';
+  let eyes;
+  if(direction==='right')eyes=[[h.x*20+13,h.y*20+6],[h.x*20+13,h.y*20+13]];
+  if(direction==='left')eyes=[[h.x*20+6,h.y*20+6],[h.x*20+6,h.y*20+13]];
+  if(direction==='up')eyes=[[h.x*20+6,h.y*20+6],[h.x*20+13,h.y*20+6]];
+  if(direction==='down')eyes=[[h.x*20+6,h.y*20+13],[h.x*20+13,h.y*20+13]];
+  eyes.forEach(p=>{ctx.beginPath();ctx.arc(p[0],p[1],1.7,0,Math.PI*2);ctx.fill()});
+ }
+}
+function roundRect(c,x,y,w,h,r){
+ c.beginPath();c.roundRect(x,y,w,h,r);
+}
+$('startBtn').addEventListener('click',()=>{
+ if(paused){pause();return}
+ if(gameOver)reset();
+ start();
+});
+$('pauseBtn').addEventListener('click',pause);
+$('restartBtn').addEventListener('click',reset);
+$('control').addEventListener('change',()=>{
+ try{localStorage.setItem('astra_snake_control',$('control').value)}catch(e){}
+ updateControls();
+});
+$('difficulty').addEventListener('change',()=>{
+ settings();if(running&&!paused)schedule();updateStats();
+});
+function updateControls(){
+ const mode=$('control').value;
+ $('dpad').style.display=mode==='buttons'?'grid':'none';
+ $('hint').textContent=mode==='swipe'
+ ?'Проводи пальцем по игровому полю, чтобы менять направление.'
+ :'Используй сенсорные стрелки для управления Змейкой.';
+}
+try{
+ const saved=localStorage.getItem('astra_snake_control');
+ if(saved)$('control').value=saved;
+}catch(e){}
+document.querySelectorAll('[data-dir]').forEach(btn=>{
+ btn.addEventListener('pointerdown',e=>{
+  e.preventDefault();setDirection(btn.dataset.dir);
+ });
+});
+canvas.addEventListener('pointerdown',e=>{
+ if($('control').value!=='swipe')return;
+ startX=e.clientX;startY=e.clientY;
+});
+canvas.addEventListener('pointerup',e=>{
+ if($('control').value!=='swipe')return;
+ const dx=e.clientX-startX,dy=e.clientY-startY;
+ if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;
+ if(Math.abs(dx)>Math.abs(dy))setDirection(dx>0?'right':'left');
+ else setDirection(dy>0?'down':'up');
+});
+document.addEventListener('keydown',e=>{
+ const keys={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',
+ w:'up',s:'down',a:'left',d:'right'};
+ if(keys[e.key]){e.preventDefault();setDirection(keys[e.key])}
+ if(e.key===' '){e.preventDefault();pause()}
+});
+settings();updateControls();reset();
+})();
+</script>
+</body>
+</html>
